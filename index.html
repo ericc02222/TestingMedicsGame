@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brain Cell Rush - Educational Anatomy Game</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.70.0/phaser.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+            height: 100vh;
+        }
+        
+        #gameContainer {
+            text-align: center;
+            max-width: 100%;
+            padding: 10px;
+        }
+        
+        #gameTitle {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 10px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+            to { text-shadow: 2px 2px 20px rgba(255,107,107,0.8); }
+        }
+        
+        #gameSubtitle {
+            font-size: 1.2em;
+            color: #4ecdc4;
+            margin-bottom: 20px;
+        }
+        
+        #gameCanvas {
+            border: 3px solid #ff6b6b;
+            border-radius: 10px;
+            background: #000;
+            max-width: 100%;
+        }
+
+        #gameCanvas canvas {
+            width: 800px !important;
+            height: 600px !important;
+            max-width: 100%;
+            display: block;
+            margin: 0 auto;
+            border: 3px solid #ff6b6b;
+            border-radius: 10px;
+            background: #000;
+            box-sizing: border-box;
+        }
+        
+        #gameInfo {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            font-size: 1.2em;
+            font-weight: bold;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .score-flash {
+            animation: scoreFlash 0.3s ease-out;
+        }
+        
+        @keyframes scoreFlash {
+            0% { transform: scale(1); color: white; }
+            50% { transform: scale(1.2); color: #ffd700; }
+            100% { transform: scale(1); color: white; }
+        }
+        
+        #touchControls {
+            display: none;
+            margin: 15px 0;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .control-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 2px solid #fff;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 15px 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            user-select: none;
+            touch-action: manipulation;
+            min-width: 60px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .control-btn:active {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            transform: scale(0.95);
+        }
+        
+        #instructions {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            font-size: 0.9em;
+        }
+        
+        @media (max-width: 768px) {
+            #gameTitle { font-size: 2em; }
+            #gameInfo { justify-content: center; text-align: center; }
+            #touchControls { display: flex; }
+            #instructions { font-size: 0.8em; }
+        }
+        
+        @media (max-width: 480px) {
+            .control-btn { 
+                min-width: 50px; 
+                min-height: 50px; 
+                font-size: 16px; 
+                padding: 12px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <h1 id="gameTitle">⚡ BRAIN CELL RUSH</h1>
+        <p id="gameSubtitle">Collect neural energy and power up your brain! 🧠💫</p>
+        
+        <div id="gameInfo">
+            <div>🏆 Score: <span id="score">0</span></div>
+            <div>❤️ Health: <span id="health">100</span></div>
+            <div>⚡ Energy: <span id="energy">0/15</span></div>
+            <div>🧠 Level: <span id="level">1</span></div>
+        </div>
+        
+        <div id="touchControls">
+            <button class="control-btn" id="leftBtn">←</button>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button class="control-btn" id="upBtn">↑</button>
+                <button class="control-btn" id="downBtn">↓</button>
+            </div>
+            <button class="control-btn" id="rightBtn">→</button>
+        </div>
+        
+        <div id="gameCanvas"></div>
+        
+        <div id="instructions">
+            <strong>⚡ How to Rush Through the Brain:</strong><br>
+            • Use ARROW KEYS or touch controls to move your happy white blood cell! 😊<br>
+            • ⚡ Collect the YELLOW LIGHTNING BOLTS - they give you energy! (They sparkle!)<br>
+            • 🧠 Grab the BIG PINK BRAINS to become super powerful and chase viruses!<br>
+            • 😡 Avoid the RED ANGRY VIRUSES with spikes - they're mean and will hurt you!<br>
+            • When powered up, the viruses turn BLUE and you can eat them for points! 🎯
+        </div>
+    </div>
+
+    <script>
+        // Game state with 3 levels
+        let gameState = {
+            score: 0,
+            health: 100,
+            energy: 0,
+            maxEnergy: 15, // Start with 15 orbs per level
+            level: 1,
+            powerMode: false,
+            powerTimer: 0,
+            comboMultiplier: 1,
+            lastCollectTime: 0
+        };
+
+        // 3 Different brain regions with unique layouts
+        const brainLevels = [
+            {
+                name: "🧠 Frontal Cortex - Thinking Center",
+                description: "Where decisions are made!",
+                color: 0xff4757,
+                platforms: [
+                    {x: 150, y: 450, scale: 4}, {x: 650, y: 450, scale: 4},
+                    {x: 300, y: 350, scale: 3}, {x: 500, y: 350, scale: 3},
+                    {x: 400, y: 250, scale: 4}, {x: 200, y: 180, scale: 3}, {x: 600, y: 180, scale: 3}
+                ],
+                orbPositions: [
+                    {x: 200, y: 520}, {x: 300, y: 520}, {x: 500, y: 520}, {x: 600, y: 520},
+                    {x: 150, y: 400}, {x: 650, y: 400}, {x: 300, y: 300}, {x: 500, y: 300},
+                    {x: 400, y: 200}, {x: 200, y: 130}, {x: 600, y: 130},
+                    {x: 400, y: 450}, {x: 250, y: 380}, {x: 550, y: 380}, {x: 400, y: 100}
+                ]
+            },
+            {
+                name: "💭 Temporal Lobe - Memory Palace",
+                description: "Where memories are stored!",
+                color: 0x5352ed,
+                platforms: [
+                    {x: 100, y: 400, scale: 3}, {x: 350, y: 500, scale: 4}, {x: 700, y: 400, scale: 3},
+                    {x: 200, y: 300, scale: 3}, {x: 600, y: 300, scale: 3}, {x: 400, y: 200, scale: 5},
+                    {x: 150, y: 150, scale: 2}, {x: 650, y: 150, scale: 2}
+                ],
+                orbPositions: [
+                    {x: 100, y: 350}, {x: 350, y: 450}, {x: 700, y: 350}, {x: 200, y: 250},
+                    {x: 600, y: 250}, {x: 400, y: 150}, {x: 150, y: 100}, {x: 650, y: 100},
+                    {x: 250, y: 520}, {x: 550, y: 520}, {x: 400, y: 400}, {x: 500, y: 320},
+                    {x: 300, y: 320}, {x: 400, y: 350}, {x: 400, y: 520}
+                ]
+            },
+            {
+                name: "👁️ Visual Cortex - Sight Center", 
+                description: "Where you see the world!",
+                color: 0xffa502,
+                platforms: [
+                    {x: 400, y: 500, scale: 6}, {x: 200, y: 400, scale: 3}, {x: 600, y: 400, scale: 3},
+                    {x: 100, y: 280, scale: 2}, {x: 300, y: 280, scale: 2}, {x: 500, y: 280, scale: 2}, {x: 700, y: 280, scale: 2},
+                    {x: 250, y: 180, scale: 3}, {x: 550, y: 180, scale: 3}, {x: 400, y: 100, scale: 4}
+                ],
+                orbPositions: [
+                    {x: 350, y: 450}, {x: 450, y: 450}, {x: 200, y: 350}, {x: 600, y: 350},
+                    {x: 100, y: 230}, {x: 300, y: 230}, {x: 500, y: 230}, {x: 700, y: 230},
+                    {x: 250, y: 130}, {x: 550, y: 130}, {x: 400, y: 50}, {x: 150, y: 380},
+                    {x: 650, y: 380}, {x: 400, y: 320}, {x: 400, y: 420}
+                ]
+            }
+        ];
+
+        // Brain power-ups for kids
+        const brainPowers = [
+            {
+                name: "🧠 Super Brain!",
+                fact: "Your thinking power is AMAZING!",
+                color: 0xff4757,
+                duration: 6000
+            },
+            {
+                name: "💭 Memory Master!",
+                fact: "You can remember everything perfectly!",
+                color: 0x5352ed,
+                duration: 6000
+            },
+            {
+                name: "👀 Eagle Eyes!",
+                fact: "You can see every detail super clearly!",
+                color: 0xffa502,
+                duration: 6000
+            },
+            {
+                name: "⚡ Lightning Fast!",
+                fact: "Your reflexes are incredibly quick!",
+                color: 0x2ed573,
+                duration: 6000
+            }
+        ];
+
+        // Chomp sound effects (visual)
+        function playChompEffect(scene, x, y) {
+            scene.cameras.main.flash(50, 255, 255, 0, false);
+            
+            // Create chomp particle
+            const particle = scene.add.circle(x, y, 4, 0xffff00, 0.8);
+            scene.tweens.add({
+                targets: particle,
+                scaleX: 2,
+                scaleY: 2,
+                alpha: 0,
+                duration: 200,
+                onComplete: () => particle.destroy()
+            });
+        }
+
+        function playPowerChompEffect(scene, x, y) {
+            scene.cameras.main.flash(200, 255, 255, 255, false);
+            
+            // Create explosion effect
+            for (let i = 0; i < 8; i++) {
+                const particle = scene.add.circle(x, y, 6, 0xff69b4, 0.9);
+                const angle = (i / 8) * Math.PI * 2;
+                scene.tweens.add({
+                    targets: particle,
+                    x: x + Math.cos(angle) * 30,
+                    y: y + Math.sin(angle) * 30,
+                    alpha: 0,
+                    duration: 400,
+                    onComplete: () => particle.destroy()
+                });
+            }
+        }
+
+        // Update UI function with detailed logging
+        function updateUI() {
+            console.log('Updating UI:', {
+                score: gameState.score,
+                health: gameState.health,
+                energy: gameState.energy,
+                maxEnergy: gameState.maxEnergy,
+                level: gameState.level
+            });
+            
+            document.getElementById('score').textContent = gameState.score;
+            document.getElementById('health').textContent = gameState.health;
+            document.getElementById('energy').textContent = gameState.energy + '/' + gameState.maxEnergy;
+            document.getElementById('level').textContent = gameState.level;
+            
+            // Flash score when it increases
+            const scoreElement = document.getElementById('score');
+            scoreElement.classList.add('score-flash');
+            setTimeout(() => scoreElement.classList.remove('score-flash'), 300);
+        }
+
+        // Main Game Scene
+        class BrainRushScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'BrainRushScene' });
+                this.player = null;
+                this.viruses = null;
+                this.energyOrbs = null;
+                this.brainPowerUps = null;
+                this.platforms = null;
+                this.cursors = null;
+                this.wasd = null;
+                this.touchControls = {
+                    left: false,
+                    right: false,
+                    up: false,
+                    down: false
+                };
+                this.energySpawnTimer = null;
+                this.virusSpawnTimer = null;
+            }
+
+            preload() {
+                this.createTextures();
+            }
+
+            createTextures() {
+                console.log('Creating simple, reliable textures...');
+                
+                try {
+                    // Player - simple white circle with face
+                    const playerGraphics = this.add.graphics();
+                    playerGraphics.fillStyle(0xffffff);
+                    playerGraphics.fillCircle(12, 12, 10);
+                    playerGraphics.fillStyle(0x000000);
+                    playerGraphics.fillCircle(8, 8, 2);  // left eye
+                    playerGraphics.fillCircle(16, 8, 2); // right eye
+                    playerGraphics.fillCircle(12, 16, 1); // smile
+                    playerGraphics.generateTexture('player', 24, 24);
+                    playerGraphics.destroy();
+                    console.log('Player texture created');
+
+                    // Energy - simple yellow plus shape (like lightning)
+                    const energyGraphics = this.add.graphics();
+                    energyGraphics.fillStyle(0xffff00);
+                    energyGraphics.fillRect(6, 2, 4, 12);  // vertical
+                    energyGraphics.fillRect(2, 6, 12, 4);  // horizontal
+                    energyGraphics.generateTexture('energy', 16, 16);
+                    energyGraphics.destroy();
+                    console.log('Energy texture created');
+
+                    // Brain power-up - pink circle with white dots
+                    const brainGraphics = this.add.graphics();
+                    brainGraphics.fillStyle(0xff69b4);
+                    brainGraphics.fillCircle(12, 12, 10);
+                    brainGraphics.fillStyle(0xffffff);
+                    brainGraphics.fillCircle(8, 8, 2);
+                    brainGraphics.fillCircle(16, 8, 2);
+                    brainGraphics.fillCircle(12, 16, 2);
+                    brainGraphics.generateTexture('brainpower', 24, 24);
+                    brainGraphics.destroy();
+                    console.log('Brain power-up texture created');
+
+                    // Virus - red circle with simple spikes
+                    const virusGraphics = this.add.graphics();
+                    virusGraphics.fillStyle(0xff0000);
+                    virusGraphics.fillCircle(12, 12, 8);
+                    // Simple spike rectangles
+                    virusGraphics.fillRect(2, 11, 4, 2);
+                    virusGraphics.fillRect(18, 11, 4, 2);
+                    virusGraphics.fillRect(11, 2, 2, 4);
+                    virusGraphics.fillRect(11, 18, 2, 4);
+                    // Eyes
+                    virusGraphics.fillStyle(0xffffff);
+                    virusGraphics.fillCircle(8, 8, 1);
+                    virusGraphics.fillCircle(16, 8, 1);
+                    virusGraphics.generateTexture('virus', 24, 24);
+                    virusGraphics.destroy();
+                    console.log('Virus texture created');
+
+                    // Platform - simple brown rectangle
+                    const platformGraphics = this.add.graphics();
+                    platformGraphics.fillStyle(0x8B4513);
+                    platformGraphics.fillRect(0, 0, 32, 32);
+                    platformGraphics.generateTexture('platform', 32, 32);
+                    platformGraphics.destroy();
+                    console.log('Platform texture created');
+                    
+                    console.log('All textures created successfully!');
+                    
+                } catch (error) {
+                    console.error('Error creating textures:', error);
+                    // Create fallback textures
+                    this.createFallbackTextures();
+                }
+            }
+
+            createFallbackTextures() {
+                console.log('Creating fallback textures...');
+                
+                // Ultra-simple fallback textures
+                const fallbackGraphics = this.add.graphics();
+                
+                // Player - white square
+                fallbackGraphics.fillStyle(0xffffff);
+                fallbackGraphics.fillRect(0, 0, 24, 24);
+                fallbackGraphics.generateTexture('player', 24, 24);
+                
+                // Energy - yellow square
+                fallbackGraphics.fillStyle(0xffff00);
+                fallbackGraphics.fillRect(0, 0, 16, 16);
+                fallbackGraphics.generateTexture('energy', 16, 16);
+                
+                // Brain - pink square
+                fallbackGraphics.fillStyle(0xff69b4);
+                fallbackGraphics.fillRect(0, 0, 24, 24);
+                fallbackGraphics.generateTexture('brainpower', 24, 24);
+                
+                // Virus - red square
+                fallbackGraphics.fillStyle(0xff0000);
+                fallbackGraphics.fillRect(0, 0, 24, 24);
+                fallbackGraphics.generateTexture('virus', 24, 24);
+                
+                // Platform - brown square
+                fallbackGraphics.fillStyle(0x8B4513);
+                fallbackGraphics.fillRect(0, 0, 32, 32);
+                fallbackGraphics.generateTexture('platform', 32, 32);
+                
+                fallbackGraphics.destroy();
+                console.log('Fallback textures created');
+            }
+
+            create() {
+                console.log('Creating Brain Rush scene...');
+                
+                try {
+                    // Step 1: Create textures first
+                    console.log('Step 1: Creating textures...');
+                    
+                    // Step 2: Create environment
+                    console.log('Step 2: Creating environment...');
+                    this.createBrainEnvironment();
+                    
+                    // Step 3: Create player
+                    console.log('Step 3: Creating player...');
+                    this.createPlayer();
+                    
+                    // Step 4: Create game objects
+                    console.log('Step 4: Creating game objects...');
+                    this.createCollectibles();
+                    this.createEnemies();
+                    
+                    // Step 5: Setup controls and physics
+                    console.log('Step 5: Setting up controls and physics...');
+                    this.setupControls();
+                    this.setupPhysics();
+                    this.setupTimers();
+                    
+                    // Step 6: Spawn initial items
+                    console.log('Step 6: Spawning initial items...');
+                    this.spawnEnergyOrbs();
+                    
+                    // Step 7: Update UI
+                    console.log('Step 7: Updating UI...');
+                    updateUI();
+                    
+                    console.log('Brain Rush scene created successfully!');
+                    
+                } catch (error) {
+                    console.error('Error in scene creation:', error);
+                    
+                    // Create fallback simple scene
+                    this.add.rectangle(400, 300, 800, 600, 0x2c1810);
+                    this.add.text(400, 300, 'Loading Brain Game...', {
+                        fontSize: '24px',
+                        fill: '#ffffff'
+                    }).setOrigin(0.5);
+                }
+            }
+
+            createBrainEnvironment() {
+                console.log('Creating brain environment for level', gameState.level);
+                
+                // Get current level data
+                const currentLevel = brainLevels[gameState.level - 1] || brainLevels[0];
+                
+                // Level-specific background color
+                this.add.rectangle(400, 300, 800, 600, 0x4a4a4a);
+                
+                // Add level title
+                this.add.text(400, 60, currentLevel.name, {
+                    fontSize: '20px',
+                    fill: '#ffffff',
+                    backgroundColor: currentLevel.color,
+                    padding: { x: 12, y: 6 },
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+                
+                this.add.text(400, 90, currentLevel.description, {
+                    fontSize: '14px',
+                    fill: '#ffffff',
+                    backgroundColor: '#000000',
+                    padding: { x: 8, y: 4 }
+                }).setOrigin(0.5);
+                
+                // Create brain platforms for this level
+                this.platforms = this.physics.add.staticGroup();
+                
+                try {
+                    // Ground platform - always present
+                    const ground = this.platforms.create(400, 570, 'platform');
+                    ground.setScale(25, 1);
+                    ground.refreshBody();
+                    console.log('Ground platform created');
+                    
+                    // Level-specific platforms
+                    currentLevel.platforms.forEach((p, index) => {
+                        const platform = this.platforms.create(p.x, p.y, 'platform');
+                        platform.setScale(p.scale, 1);
+                        platform.refreshBody();
+                        console.log(`Level ${gameState.level} platform ${index + 1} created at ${p.x}, ${p.y}`);
+                    });
+                    
+                    console.log(`Level ${gameState.level} environment created successfully`);
+                    
+                } catch (error) {
+                    console.error('Error creating level environment:', error);
+                }
+            }
+
+            createPlayer() {
+                console.log('Creating player...');
+                
+                try {
+                    this.player = this.physics.add.sprite(400, 520, 'player');
+                    this.player.setCollideWorldBounds(true);
+                    this.player.setBounce(0.1);
+                    this.player.setMaxVelocity(220, 400);
+                    this.player.body.setSize(20, 20);
+                    this.player.setScale(1.2); // Perfect size from version 39
+                    
+                    console.log('Player created at:', this.player.x, this.player.y);
+                    
+                } catch (error) {
+                    console.error('Error creating player:', error);
+                    // Create simple fallback
+                    this.player = this.add.circle(400, 520, 12, 0xffffff);
+                }
+            }
+
+            createCollectibles() {
+                this.energyOrbs = this.physics.add.group();
+                this.brainPowerUps = this.physics.add.group();
+            }
+
+            spawnEnergyOrbs() {
+                console.log('Spawning energy orbs for level', gameState.level);
+                console.log('Target energy orbs:', gameState.maxEnergy);
+                
+                // Get current level orb positions
+                const currentLevel = brainLevels[gameState.level - 1] || brainLevels[0];
+                const orbPositions = currentLevel.orbPositions;
+
+                let orbsSpawned = 0;
+                
+                try {
+                    orbPositions.forEach((pos, index) => {
+                        if (orbsSpawned < gameState.maxEnergy) {
+                            // Perfect size from version 39 - not too big, not too small
+                            const orb = this.energyOrbs.create(pos.x, pos.y, 'energy');
+                            orb.setScale(2); // Back to version 39 size
+                            orb.setBounce(0.3);
+                            orb.setCollideWorldBounds(true);
+                            
+                            // Simple but visible pulsing
+                            this.tweens.add({
+                                targets: orb,
+                                scaleX: 2.3,
+                                scaleY: 2.3,
+                                alpha: { from: 0.9, to: 1 },
+                                duration: 800,
+                                yoyo: true,
+                                repeat: -1,
+                                ease: 'Sine.easeInOut'
+                            });
+                            
+                            orbsSpawned++;
+                            console.log(`Energy orb ${orbsSpawned} created at ${pos.x}, ${pos.y}`);
+                        }
+                    });
+
+                    console.log(`Total orbs spawned: ${orbsSpawned}/${gameState.maxEnergy}`);
+
+                    // Spawn 2 brain power-ups per level in strategic spots
+                    const powerUpPositions = [
+                        {x: 400, y: 150}, {x: 200, y: 320}
+                    ];
+                    
+                    powerUpPositions.forEach((pos, index) => {
+                        const powerUp = this.brainPowerUps.create(pos.x, pos.y, 'brainpower');
+                        powerUp.setScale(1.8); // Version 39 size
+                        powerUp.setBounce(0.4);
+                        powerUp.setCollideWorldBounds(true);
+                        
+                        // Nice pulsing effect
+                        this.tweens.add({
+                            targets: powerUp,
+                            scaleX: 2.1,
+                            scaleY: 2.1,
+                            duration: 500,
+                            yoyo: true,
+                            repeat: -1,
+                            ease: 'Back.easeInOut'
+                        });
+                    });
+                    
+                    console.log(`Level ${gameState.level} collectibles spawned successfully`);
+                    
+                } catch (error) {
+                    console.error('Error spawning collectibles:', error);
+                }
+            }
+
+            createEnemies() {
+                console.log('Creating aggressive enemies for level', gameState.level);
+                
+                this.viruses = this.physics.add.group();
+                
+                try {
+                    // Create more viruses based on level (2, 3, 4 viruses)
+                    const virusCount = 1 + gameState.level;
+                    const virusPositions = [
+                        {x: 200, y: 200}, {x: 600, y: 200}, 
+                        {x: 100, y: 300}, {x: 700, y: 300}
+                    ];
+                    
+                    for (let i = 0; i < virusCount; i++) {
+                        const pos = virusPositions[i] || {x: 300 + i * 100, y: 250};
+                        const virus = this.viruses.create(pos.x, pos.y, 'virus');
+                        virus.setScale(1.4); // Good visible size
+                        virus.setBounce(0.6);
+                        virus.setCollideWorldBounds(true);
+                        virus.setMaxVelocity(80 + (gameState.level * 20), 80 + (gameState.level * 20)); // Faster each level
+                        virus.vulnerable = false;
+                        
+                        // Make them actively hunt the player
+                        virus.huntMode = true;
+                        virus.lastDirectionChange = 0;
+                        
+                        console.log(`Aggressive virus ${i + 1} created at:`, virus.x, virus.y);
+                    }
+                    
+                } catch (error) {
+                    console.error('Error creating enemies:', error);
+                }
+            }
+
+            spawnVirus() {
+                const spawnPositions = [
+                    {x: 100, y: 200}, {x: 700, y: 200}, 
+                    {x: 200, y: 100}, {x: 600, y: 100}
+                ];
+                
+                const pos = Phaser.Utils.Array.GetRandom(spawnPositions);
+                const virus = this.viruses.create(pos.x, pos.y, 'virus');
+                
+                virus.setScale(1.3); // Make them bigger and more obvious
+                virus.setBounce(0.6);
+                virus.setCollideWorldBounds(true);
+                virus.setMaxVelocity(100, 100);
+                virus.vulnerable = false;
+                
+                // Add menacing red glow around viruses
+                const redGlow = this.add.circle(pos.x, pos.y, 20, 0xff0000, 0.2);
+                virus.redGlow = redGlow; // Store reference
+                
+                this.tweens.add({
+                    targets: redGlow,
+                    scaleX: 1.2,
+                    scaleY: 1.2,
+                    alpha: { from: 0.1, to: 0.3 },
+                    duration: 800,
+                    yoyo: true,
+                    repeat: -1
+                });
+                
+                // Make virus bounce around randomly
+                virus.setVelocity(
+                    Phaser.Math.Between(-80, 80),
+                    Phaser.Math.Between(-80, 80)
+                );
+            }
+
+            setupControls() {
+                // Keyboard controls
+                this.cursors = this.input.keyboard.createCursorKeys();
+                this.wasd = this.input.keyboard.addKeys('W,S,A,D');
+                
+                // Touch controls
+                const leftBtn = document.getElementById('leftBtn');
+                const rightBtn = document.getElementById('rightBtn');
+                const upBtn = document.getElementById('upBtn');
+                const downBtn = document.getElementById('downBtn');
+                
+                if (leftBtn && rightBtn && upBtn && downBtn) {
+                    leftBtn.addEventListener('pointerdown', () => this.touchControls.left = true);
+                    leftBtn.addEventListener('pointerup', () => this.touchControls.left = false);
+                    leftBtn.addEventListener('pointerleave', () => this.touchControls.left = false);
+                    
+                    rightBtn.addEventListener('pointerdown', () => this.touchControls.right = true);
+                    rightBtn.addEventListener('pointerup', () => this.touchControls.right = false);
+                    rightBtn.addEventListener('pointerleave', () => this.touchControls.right = false);
+                    
+                    upBtn.addEventListener('pointerdown', () => this.touchControls.up = true);
+                    upBtn.addEventListener('pointerup', () => this.touchControls.up = false);
+                    upBtn.addEventListener('pointerleave', () => this.touchControls.up = false);
+                    
+                    downBtn.addEventListener('pointerdown', () => this.touchControls.down = true);
+                    downBtn.addEventListener('pointerup', () => this.touchControls.down = false);
+                    downBtn.addEventListener('pointerleave', () => this.touchControls.down = false);
+                }
+            }
+
+            setupPhysics() {
+                // Platform collisions
+                this.physics.add.collider(this.player, this.platforms);
+                this.physics.add.collider(this.viruses, this.platforms);
+                this.physics.add.collider(this.energyOrbs, this.platforms);
+                this.physics.add.collider(this.brainPowerUps, this.platforms);
+                
+                // Energy orb collection (the Pacman magic!)
+                this.physics.add.overlap(this.player, this.energyOrbs, (player, orb) => {
+                    orb.destroy();
+                    
+                    // Pacman-style combo system
+                    const currentTime = this.time.now;
+                    if (currentTime - gameState.lastCollectTime < 500) {
+                        gameState.comboMultiplier = Math.min(gameState.comboMultiplier + 0.5, 3);
+                    } else {
+                        gameState.comboMultiplier = 1;
+                    }
+                    gameState.lastCollectTime = currentTime;
+                    
+                    const points = Math.floor(10 * gameState.comboMultiplier);
+                    gameState.score += points;
+                    gameState.energy++;
+                    
+                    // Visual effects
+                    playChompEffect(this, orb.x, orb.y);
+                    this.showFloatingScore(orb.x, orb.y, `+${points}`);
+                    
+                    updateUI();
+                    
+                    console.log(`Energy collected: ${gameState.energy}/${gameState.maxEnergy}`);
+                    console.log('Current gameState:', gameState);
+                    
+                    // FORCE level completion when 15 orbs are collected, regardless of maxEnergy bug
+                    if (gameState.energy >= 15) {
+                        console.log('FORCE LEVEL COMPLETE! 15 orbs collected');
+                        this.time.delayedCall(500, () => {
+                            this.levelComplete();
+                        });
+                    } else {
+                        console.log('Level not complete yet:', gameState.energy, '/ 15 orbs needed');
+                    }
+                });
+
+                // Brain power-up collection
+                this.physics.add.overlap(this.player, this.brainPowerUps, (player, powerUp) => {
+                    powerUp.destroy();
+                    
+                    const brainPower = Phaser.Utils.Array.GetRandom(brainPowers);
+                    gameState.score += 100;
+                    this.activatePowerMode(brainPower);
+                    
+                    playPowerChompEffect(this, powerUp.x, powerUp.y);
+                    this.showFloatingScore(powerUp.x, powerUp.y, '+100');
+                    
+                    updateUI();
+                });
+
+                // Virus collision - now with proper threat!
+                this.physics.add.overlap(this.player, this.viruses, (player, virus) => {
+                    // Don't process collisions if game is already over
+                    if (gameState.health <= 0) return;
+                    
+                    if (gameState.powerMode && virus.vulnerable) {
+                        // Eat the virus! (Pacman ghost eating)
+                        virus.destroy();
+                        gameState.score += 200;
+                        this.showFloatingScore(virus.x, virus.y, '+200');
+                        this.cameras.main.flash(100, 0, 255, 0, false);
+                        updateUI();
+                        
+                        // Spawn a new virus after delay to maintain challenge
+                        this.time.delayedCall(5000, () => {
+                            if (gameState.level <= 3 && gameState.health > 0) {
+                                this.spawnReplacementVirus();
+                            }
+                        });
+                    } else {
+                        // Take damage - viruses are dangerous!
+                        gameState.health -= 25;
+                        
+                        // Check for game over BEFORE updating UI or effects
+                        if (gameState.health <= 0) {
+                            gameState.health = 0; // Prevent negative health
+                            updateUI();
+                            this.gameOver();
+                            return; // Stop processing this collision
+                        }
+                        
+                        this.cameras.main.shake(200, 0.03);
+                        this.cameras.main.flash(200, 255, 0, 0, false);
+                        updateUI();
+                        
+                        // Push player away from virus
+                        const angle = Phaser.Math.Angle.Between(virus.x, virus.y, player.x, player.y);
+                        player.setVelocity(Math.cos(angle) * 150, Math.sin(angle) * 150);
+                    }
+                });
+            }
+
+            setupTimers() {
+                // Power mode countdown
+                this.time.addEvent({
+                    delay: 100,
+                    callback: this.updatePowerMode,
+                    callbackScope: this,
+                    loop: true
+                });
+            }
+
+            activatePowerMode(brainPower) {
+                gameState.powerMode = true;
+                gameState.powerTimer = brainPower.duration;
+                
+                // Make player glow with power
+                this.player.setTint(brainPower.color);
+                
+                // Make viruses vulnerable (blue like scared Pacman ghosts)
+                this.viruses.children.entries.forEach(virus => {
+                    virus.vulnerable = true;
+                    virus.setTint(0x0000ff);
+                    virus.setScale(1.1); // Slightly smaller when scared
+                });
+                
+                // Show floating learning message
+                this.showFloatingMessage(brainPower.name, brainPower.fact);
+            }
+
+            updatePowerMode() {
+                if (gameState.powerMode) {
+                    gameState.powerTimer -= 100;
+                    
+                    if (gameState.powerTimer <= 0) {
+                        gameState.powerMode = false;
+                        
+                        // Reset player appearance
+                        this.player.setTint(0xffffff);
+                        
+                        // Reset viruses to their original threatening state
+                        const virusColors = [0xff0000, 0xff8800, 0x8800ff, 0x00ff88];
+                        this.viruses.children.entries.forEach((virus, index) => {
+                            virus.vulnerable = false;
+                            virus.setTint(virusColors[index % virusColors.length]);
+                            virus.setScale(1.4); // Back to full threatening size
+                        });
+                    }
+                }
+            }
+
+            showFloatingScore(x, y, text) {
+                const scoreText = this.add.text(x, y, text, {
+                    fontSize: '14px',
+                    fill: '#ffd700',
+                    fontWeight: 'bold',
+                    stroke: '#000000',
+                    strokeThickness: 2
+                }).setOrigin(0.5);
+                
+                this.tweens.add({
+                    targets: scoreText,
+                    y: scoreText.y - 30,
+                    alpha: 0,
+                    duration: 1000,
+                    onComplete: () => scoreText.destroy()
+                });
+            }
+
+            showFloatingMessage(title, message) {
+                const text = this.add.text(400, 100, title, {
+                    fontSize: '16px',
+                    fill: '#ffd700',
+                    backgroundColor: '#ff6b6b',
+                    padding: { x: 8, y: 4 },
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+
+                const factText = this.add.text(400, 130, message, {
+                    fontSize: '12px',
+                    fill: '#ffffff',
+                    backgroundColor: '#4ecdc4',
+                    padding: { x: 6, y: 3 },
+                    wordWrap: { width: 300 }
+                }).setOrigin(0.5);
+
+                [text, factText].forEach((element, index) => {
+                    this.tweens.add({
+                        targets: element,
+                        y: element.y - 30,
+                        alpha: 0,
+                        duration: 3000,
+                        delay: index * 100,
+                        onComplete: () => element.destroy()
+                    });
+                });
+            }
+
+            spawnReplacementVirus() {
+                const spawnPositions = [
+                    {x: 100, y: 200}, {x: 700, y: 200}, 
+                    {x: 200, y: 100}, {x: 600, y: 100}
+                ];
+                
+                const pos = Phaser.Utils.Array.GetRandom(spawnPositions);
+                const virus = this.viruses.create(pos.x, pos.y, 'virus');
+                virus.setScale(1.4);
+                virus.setBounce(0.6);
+                virus.setCollideWorldBounds(true);
+                virus.setMaxVelocity(80 + (gameState.level * 20), 80 + (gameState.level * 20));
+                virus.vulnerable = false;
+                virus.huntMode = true;
+                
+                console.log('Replacement virus spawned at:', pos.x, pos.y);
+            }
+
+            levelComplete() {
+                console.log(`Level ${gameState.level} completed! Energy: ${gameState.energy}/${gameState.maxEnergy}`);
+                
+                // Get current level info for celebration
+                const currentLevel = brainLevels[gameState.level - 1] || brainLevels[0];
+                
+                // Educational facts for each brain region
+                const brainFacts = [
+                    "🧠 Cool Fact: Your frontal cortex helps you make decisions and solve puzzles - just like you did!",
+                    "💭 Cool Fact: Your temporal lobe stores all your favorite memories, like your best birthday ever!",
+                    "👁️ Cool Fact: Your visual cortex processes everything you see - it's like having a supercomputer for your eyes!"
+                ];
+                
+                // Stop game activity during celebration
+                this.physics.pause();
+                
+                // Level complete celebration
+                const celebrationText = this.add.text(400, 240, `${currentLevel.name} COMPLETE! 🎉`, {
+                    fontSize: '24px',
+                    fill: '#00ff00',
+                    backgroundColor: '#000000',
+                    padding: { x: 15, y: 10 },
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+
+                // Add educational fact
+                const factText = this.add.text(400, 290, brainFacts[gameState.level - 1], {
+                    fontSize: '16px',
+                    fill: '#ffd700',
+                    backgroundColor: '#2c1810',
+                    padding: { x: 12, y: 8 },
+                    wordWrap: { width: 600 },
+                    align: 'center'
+                }).setOrigin(0.5);
+
+                // Create celebration particles
+                for (let i = 0; i < 25; i++) {
+                    const particle = this.add.circle(
+                        400 + Phaser.Math.Between(-120, 120),
+                        300 + Phaser.Math.Between(-60, 60),
+                        Phaser.Math.Between(6, 12),
+                        Phaser.Utils.Array.GetRandom([0xffd700, 0xff69b4, 0x4ecdc4, 0x2ed573, 0xffffff])
+                    );
+                    
+                    this.tweens.add({
+                        targets: particle,
+                        y: particle.y - 120,
+                        x: particle.x + Phaser.Math.Between(-40, 40),
+                        alpha: 0,
+                        duration: 2500,
+                        delay: i * 40
+                    });
+                }
+
+                // Level progression
+                gameState.level++;
+                gameState.energy = 0; // Reset energy counter
+                
+                // Bonus points for completing level
+                const levelBonus = 300 + (gameState.level * 200);
+                gameState.score += levelBonus;
+                updateUI();
+                
+                console.log(`Advanced to level ${gameState.level}`);
+                
+                if (gameState.level <= 3) {
+                    // More levels to go
+                    const nextLevel = brainLevels[gameState.level - 1];
+                    const nextLevelText = this.add.text(400, 360, `Next: ${nextLevel.name}`, {
+                        fontSize: '18px',
+                        fill: '#ffffff',
+                        backgroundColor: nextLevel.color,
+                        padding: { x: 10, y: 5 }
+                    }).setOrigin(0.5);
+                    
+                    console.log(`Preparing for next level: ${nextLevel.name}`);
+                    
+                    this.time.delayedCall(3500, () => {
+                        celebrationText.destroy();
+                        factText.destroy();
+                        nextLevelText.destroy();
+                        this.physics.resume(); // Resume physics before restarting
+                        
+                        // ENSURE maxEnergy stays at 15 for next level
+                        gameState.maxEnergy = 15;
+                        console.log('Before restarting scene - gameState:', gameState);
+                        console.log('Restarting scene for next level...');
+                        this.scene.restart(); // Start next level
+                    });
+                } else {
+                    // Game completed!
+                    console.log('All levels completed! Showing game complete screen.');
+                    this.time.delayedCall(2000, () => {
+                        this.gameComplete();
+                    });
+                }
+            }
+
+            gameComplete() {
+                // Final victory screen
+                this.add.rectangle(400, 300, 800, 600, 0x000000, 0.9);
+                
+                this.add.text(400, 200, '🧠 BRAIN MASTER! 🧠', {
+                    fontSize: '36px',
+                    fill: '#ffd700',
+                    fontWeight: 'bold',
+                    stroke: '#ffffff',
+                    strokeThickness: 2
+                }).setOrigin(0.5);
+                
+                this.add.text(400, 250, 'You\'ve mastered all brain regions!', {
+                    fontSize: '20px',
+                    fill: '#ffffff'
+                }).setOrigin(0.5);
+
+                this.add.text(400, 290, `🏆 Final Score: ${gameState.score}`, {
+                    fontSize: '24px',
+                    fill: '#4ecdc4'
+                }).setOrigin(0.5);
+
+                this.add.text(400, 330, 'You\'re now a certified Brain Hero! 🦸‍♀️', {
+                    fontSize: '18px',
+                    fill: '#ff69b4'
+                }).setOrigin(0.5);
+
+                const playAgainBtn = this.add.text(400, 420, '🔄 Master the Brain Again!', {
+                    fontSize: '20px',
+                    fill: '#fff',
+                    backgroundColor: '#ff6b6b',
+                    padding: { x: 15, y: 8 }
+                }).setOrigin(0.5).setInteractive();
+
+                playAgainBtn.on('pointerdown', () => {
+                    gameState = { 
+                        score: 0, health: 100, energy: 0, maxEnergy: 15, level: 1, 
+                        powerMode: false, powerTimer: 0, comboMultiplier: 1, lastCollectTime: 0 
+                    };
+                    updateUI();
+                    this.scene.restart();
+                });
+            }
+
+            gameOver() {
+                this.add.rectangle(400, 300, 800, 600, 0x000000, 0.9);
+                
+                this.add.text(400, 200, '🎮 GAME OVER', {
+                    fontSize: '36px',
+                    fill: '#ff6b6b',
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+
+                this.add.text(400, 250, `Final Score: ${gameState.score}`, {
+                    fontSize: '24px',
+                    fill: '#ffffff'
+                }).setOrigin(0.5);
+
+                this.add.text(400, 290, `Brain Regions Cleared: ${gameState.level - 1}`, {
+                    fontSize: '18px',
+                    fill: '#4ecdc4'
+                }).setOrigin(0.5);
+
+                const restartBtn = this.add.text(400, 360, '🔄 Play Again!', {
+                    fontSize: '20px',
+                    fill: '#fff',
+                    backgroundColor: '#4ecdc4',
+                    padding: { x: 15, y: 8 }
+                }).setOrigin(0.5).setInteractive();
+
+                restartBtn.on('pointerdown', () => {
+                    gameState = { 
+                        score: 0, health: 100, energy: 0, maxEnergy: 15, level: 1, 
+                        powerMode: false, powerTimer: 0, comboMultiplier: 1, lastCollectTime: 0 
+                    };
+                    updateUI();
+                    this.scene.restart();
+                });
+            }
+
+            update() {
+                if (!this.player || !this.player.body) return;
+                
+                try {
+                    const onGround = this.player.body.blocked.down || this.player.body.touching.down;
+                    const speed = 200;
+                    
+                    // Horizontal movement
+                    this.player.setVelocityX(0);
+                    
+                    if (this.cursors.left.isDown || this.wasd.A.isDown || this.touchControls.left) {
+                        this.player.setVelocityX(-speed);
+                    } else if (this.cursors.right.isDown || this.wasd.D.isDown || this.touchControls.right) {
+                        this.player.setVelocityX(speed);
+                    }
+                    
+                    // Jumping
+                    if ((this.cursors.up.isDown || this.wasd.W.isDown || this.touchControls.up) && onGround) {
+                        this.player.setVelocityY(-450);
+                    }
+                    
+                    // AGGRESSIVE Virus AI - they really chase you now!
+                    this.viruses.children.entries.forEach(virus => {
+                        if (!virus.active) return;
+                        
+                        const distanceToPlayer = Phaser.Math.Distance.Between(
+                            virus.x, virus.y, this.player.x, this.player.y
+                        );
+                        
+                        if (virus.vulnerable) {
+                            // Run away from player when vulnerable (blue mode)
+                            if (distanceToPlayer < 200) {
+                                this.physics.moveToObject(virus, this.player, -80);
+                            }
+                        } else {
+                            // ACTIVELY HUNT THE PLAYER - this creates the real threat!
+                            if (distanceToPlayer < 300) {
+                                // Direct chase when close
+                                this.physics.moveToObject(virus, this.player, 70 + (gameState.level * 15));
+                            } else {
+                                // Move toward player even when far
+                                if (Math.random() < 0.7) { // 70% chance to move toward player
+                                    this.physics.moveToObject(virus, this.player, 50 + (gameState.level * 10));
+                                } else {
+                                    // Occasional random movement to keep it interesting
+                                    const randomX = Phaser.Math.Between(-60, 60);
+                                    const randomY = Phaser.Math.Between(-60, 60);
+                                    virus.setVelocity(randomX, randomY);
+                                }
+                            }
+                        }
+                    });
+                    
+                } catch (error) {
+                    console.error('Error in update loop:', error);
+                }
+            }
+        }
+
+        // Game configuration - simplified for better compatibility
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            parent: 'gameCanvas',
+            backgroundColor: '#2c1810',
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 400 },
+                    debug: false
+                }
+            },
+            scene: BrainRushScene,
+            scale: {
+                mode: Phaser.Scale.FIT,
+                autoCenter: Phaser.Scale.CENTER_BOTH,
+                with: 800,
+                height: 600
+            },
+            render: {
+                antialias: false,
+                pixelArt: false
+            }
+        };
+
+        // Initialize game with better error handling
+        try {
+            console.log('Initializing game with config:', config);
+            const game = new Phaser.Game(config);
+            
+            // Add load event listener
+            game.events.on('ready', () => {
+                console.log('Game is ready and running!');
+            });
+            
+            console.log('Brain Cell Rush game object created successfully!');
+            
+        } catch (error) {
+            console.error('Failed to initialize game:', error);
+            
+            // Show error message in the canvas area
+            const canvasDiv = document.getElementById('gameCanvas');
+            canvasDiv.innerHTML = `
+                <div style="color: white; padding: 20px; text-align: center; background: #2c1810; border-radius: 10px;">
+                    <h3>🧠 Loading Brain Game...</h3>
+                    <p>If the game doesn't appear, please refresh the page!</p>
+                    <button onclick="location.reload()" style="padding: 10px 20px; font-size: 16px; background: #ff6b6b; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                        🔄 Refresh Game
+                    </button>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
